@@ -98,6 +98,39 @@ describe("default extension init fail-closed", () => {
     expect(warnSpy.mock.calls[0]?.[0]).toContain("fail-open opt-out");
   });
 
+  it("keeps startup fail-closed=true at runtime when ASQAV_FAIL_CLOSED is unset (signing throws)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ASQAV_API_KEY = "sk_test_x";
+    const sign = vi.fn().mockRejectedValue(new Error("network down"));
+    const preflight = vi
+      .fn()
+      .mockResolvedValue({ cleared: true, agentActive: true, policyAllowed: true, reasons: [], explanation: "ok" });
+    create.mockResolvedValue({ sign, preflight });
+    const { pi, emitToolCall } = fakePi();
+
+    await asqavExtension(pi);
+
+    const result = await emitToolCall({ toolName: "bash", toolCallId: "c6", input: {} });
+    expect(result).toMatchObject({ block: true });
+  });
+
+  it("respects explicit ASQAV_FAIL_CLOSED=false at runtime (signing throws, fail-open)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.ASQAV_API_KEY = "sk_test_x";
+    process.env.ASQAV_FAIL_CLOSED = "false";
+    const sign = vi.fn().mockRejectedValue(new Error("network down"));
+    const preflight = vi
+      .fn()
+      .mockResolvedValue({ cleared: true, agentActive: true, policyAllowed: true, reasons: [], explanation: "ok" });
+    create.mockResolvedValue({ sign, preflight });
+    const { pi, emitToolCall } = fakePi();
+
+    await asqavExtension(pi);
+
+    const result = await emitToolCall({ toolName: "bash", toolCallId: "c7", input: {} });
+    expect(result).toBeUndefined();
+  });
+
   it("init SUCCESS path registers normal signing and allows a permitted call", async () => {
     process.env.ASQAV_API_KEY = "sk_test_x";
     const sign = vi.fn().mockResolvedValue({ signatureId: "sig_1" });

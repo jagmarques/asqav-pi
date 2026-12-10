@@ -79,14 +79,26 @@ function reportSigningError(onError: NonNullable<AsqavPiOptions["onError"]>, err
 }
 
 /** Run the configured preflight (defaults to `agent.preflight`, mapped to a
- * GuardDecision). Fail-open: a preflight transport error never blocks. */
+ * GuardDecision). A custom preflight that throws is denied when fail-closed
+ * (so the caller blocks instead of the error escaping) and allowed otherwise.
+ * The default agent preflight stays fail-open on a transport error. */
 async function runPreflight(
   opts: AsqavPiOptions,
   actionType: string,
   input: unknown,
 ): Promise<GuardDecision> {
   if (opts.preflight) {
-    return opts.preflight(actionType, input);
+    try {
+      return await opts.preflight(actionType, input);
+    } catch (err) {
+      if (opts.failClosed) {
+        return {
+          allowed: false,
+          reason: `Asqav preflight failed (fail-closed): ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+      return { allowed: true };
+    }
   }
   try {
     const result = await opts.agent.preflight(actionType);
@@ -213,7 +225,9 @@ export default async function asqavExtension(pi: PiExtensionAPI): Promise<void> 
     registerAsqav(pi, {
       agent,
       block: process.env.ASQAV_OBSERVE_ONLY !== "true",
-      failClosed: process.env.ASQAV_FAIL_CLOSED === "true",
+      // Runtime default matches the startup default (fail-closed unless an
+      // explicit ASQAV_FAIL_OPEN=true / ASQAV_FAIL_CLOSED=false opt-out is set).
+      failClosed,
     });
   } catch (err) {
     reportInitFailure(pi, failClosed, err);

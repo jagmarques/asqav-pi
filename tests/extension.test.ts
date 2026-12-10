@@ -120,6 +120,39 @@ describe("registerAsqav tool_call", () => {
     expect(sign).not.toHaveBeenCalled();
   });
 
+  it("blocks instead of escaping when a custom preflight throws and failClosed is set", async () => {
+    const { agent, sign } = mockAgent();
+    const { pi, emitToolCall } = fakePi();
+    registerAsqav(pi, {
+      agent,
+      failClosed: true,
+      preflight: () => {
+        throw new Error("cannot evaluate");
+      },
+    });
+
+    const result = await emitToolCall({ toolName: "bash", toolCallId: "c10", input: {} });
+
+    expect(result).toMatchObject({ block: true });
+    expect(sign.mock.calls[0][0]).toMatchObject({ policyDecision: "deny", reason: "policy_blocked" });
+  });
+
+  it("fails open instead of escaping when a custom preflight throws without failClosed", async () => {
+    const { agent, sign } = mockAgent();
+    const { pi, emitToolCall } = fakePi();
+    registerAsqav(pi, {
+      agent,
+      preflight: () => {
+        throw new Error("cannot evaluate");
+      },
+    });
+
+    const result = await emitToolCall({ toolName: "bash", toolCallId: "c11", input: {} });
+
+    expect(result).toBeUndefined();
+    expect(sign.mock.calls[0][0]).toMatchObject({ policyDecision: "permit" });
+  });
+
   it("treats a default-preflight transport error as allowed, never a block", async () => {
     const preflight = vi.fn().mockRejectedValue(new Error("network down"));
     const { agent, sign } = mockAgent({ preflight });
