@@ -37,12 +37,12 @@ response carrying a policy decision other than `permit`.
 | --- | --- |
 | `ASQAV_API_KEY` | Required for the default entry point to initialize an agent. |
 | `ASQAV_AGENT_NAME` | Agent name; defaults to `pi`. |
-| `ASQAV_FAIL_CLOSED=true` | A signing exception blocks execution. Without this setting, signing exceptions allow the call unless preflight refused it. |
-| `ASQAV_OBSERVE_ONLY=true` | Policy refusals allow execution. Signing exceptions still follow `ASQAV_FAIL_CLOSED`. |
-| `ASQAV_FAIL_OPEN=true` or `ASQAV_FAIL_CLOSED=false` | Startup failure leaves signing inactive. Otherwise startup failure installs a blocking handler. |
+| `ASQAV_FAIL_CLOSED=true` | A signing exception blocks execution. This is also the default when the setting is unset: signing exceptions block unless `ASQAV_FAIL_OPEN=true` or `ASQAV_FAIL_CLOSED=false` opts out. |
+| `ASQAV_OBSERVE_ONLY=true` | Policy refusals allow execution. Signing exceptions still block unless the fail-open opt-out above is set. |
+| `ASQAV_FAIL_OPEN=true` or `ASQAV_FAIL_CLOSED=false` | Startup failure leaves signing inactive and signing exceptions allow the call. Otherwise, including when unset, startup failure installs a blocking handler and signing exceptions block. |
 
-Startup and tool execution have separate failure settings. With no key, observation
-mode still blocks on startup unless the startup opt-out is set. Diagnostic failures
+Startup and tool execution share the same fail-closed default. With no key, observation
+mode still blocks on startup unless the fail-open opt-out is set. Diagnostic failures
 do not change these decisions. A signing outage can prevent a denial receipt from
 being recorded even when the tool is blocked.
 

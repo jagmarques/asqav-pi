@@ -94,6 +94,7 @@ describe("real Pi loader, session and built-in write execution", () => {
     expect((await run(configured({ failClosed, onError: () => { throw Error("sink failed"); } }))).effect).toBe(failClosed ? null : "private tool input");
   });
   it("uses the default error sink and stays fail-open when signing fails end to end", async () => {
+    vi.stubEnv("ASQAV_FAIL_CLOSED", "false");
     signStatus = 400; signResponse = { detail: "unavailable" };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const result = await run();
@@ -105,7 +106,7 @@ describe("real Pi loader, session and built-in write execution", () => {
     expect((await run()).effect).toBe("private tool input"); expect(signs()[0]?.body?.policy_decision).toBe("deny");
   });
   it("custom preflight throws block execution through the host", async () => {
-    expect((await run(configured({ preflight: () => { throw Error("cannot evaluate"); } }))).effect).toBeNull(); expect(signs()).toHaveLength(0);
+    expect((await run(configured({ failClosed: true, preflight: () => { throw Error("cannot evaluate"); } }))).effect).toBeNull(); expect(signs()[0]?.body?.policy_decision).toBe("deny");
   });
   it("preserves the actual tool result when end signing fails", async () => {
     let ends = 0;
